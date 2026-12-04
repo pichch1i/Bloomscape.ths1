@@ -245,7 +245,9 @@ function PlayerInfoPage({ language, onLanguageChange, onContinue }: PlayerInfoPa
               <div className="journey-privacy__content">
                 <h3>{isThai ? 'ผู้ควบคุมข้อมูล' : 'Data controller'}</h3>
                 <p>
-                  {isThai ? 'ผู้จัดทำโครงการ Flower Journey' : 'The Flower Journey project team.'}
+                  {isThai
+                    ? 'ผู้จัดทำโครงการ Bloomscape.ths1'
+                    : 'The Bloomscape.ths1 project team.'}
                 </p>
 
                 <h3>

@@ -170,8 +170,8 @@ function App() {
     document.documentElement.lang = language
     document.title =
       language === 'th'
-        ? 'ค้นพบดอกไม้ของคุณ | Flower Journey'
-        : 'Discover Your Flower | Flower Journey'
+        ? 'ค้นพบดอกไม้ของคุณ | Bloomscape.ths1'
+        : 'Discover Your Flower | Bloomscape.ths1'
   }, [language])
 
   const goToPage = (nextPage: Page) => {
