@@ -1,5 +1,4 @@
 import type { UsageLogEvent } from '../data/quizSubmission'
-import { submitUsageLog } from './backendApi'
 
 const SESSION_STORAGE_KEY = 'flower-usage-session-id'
 
@@ -31,7 +30,7 @@ export function logUsageEvent(
     return
   }
 
-  submitUsageLog({
+  const log: UsageLogEvent = {
     action: 'log',
     eventId:
       globalThis.crypto?.randomUUID?.() ??
@@ -50,5 +49,11 @@ export function logUsageEvent(
     viewport: `${window.innerWidth}x${window.innerHeight}`,
     screen: `${window.screen.width}x${window.screen.height}`,
     timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-  })
+  }
+
+  void import('./backendApi')
+    .then(({ submitUsageLog }) => submitUsageLog(log))
+    .catch(() => {
+      // Analytics remains optional if the connection fails.
+    })
 }

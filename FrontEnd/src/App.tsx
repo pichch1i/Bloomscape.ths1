@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState, useTransition } from 'react'
 import {
   detectDominantEmotion,
   getEmotionResult,
@@ -10,20 +10,9 @@ import type {
   QuizAnswer,
   QuizOptionId,
 } from './data/quizSubmission'
-import { submitQuizResponse } from './services/backendApi'
 import { logUsageEvent } from './services/usageLog'
-import { preloadExperienceAssets } from './preloadAssets'
+import { preloadNextPage } from './preloadAssets'
 import IntroPage from './pages/IntroPage'
-import PlayerInfoPage from './pages/PlayerInfoPage'
-import ResultPage from './pages/ResultPage'
-import AdminPage from './pages/AdminPage'
-import Q1Page from './pages/Q1Page'
-import Q2Page from './pages/Q2Page'
-import Q3Page from './pages/Q3Page'
-import Q4Page from './pages/Q4Page'
-import Q5Page from './pages/Q5Page'
-import Q6Page from './pages/Q6Page'
-import Q7Page from './pages/Q7Page'
 import {
   DEFAULT_LANGUAGE,
   isLanguage,
@@ -31,17 +20,16 @@ import {
   type Language,
 } from './i18n'
 
-type Page =
-  | 'intro'
-  | 'player-info'
-  | 'q1'
-  | 'q2'
-  | 'q3'
-  | 'q4'
-  | 'q5'
-  | 'q6'
-  | 'q7'
-  | 'result'
+const loadPlayerInfo = () => import('./pages/PlayerInfoPage')
+const loadQuiz = () => import('./pages/QuizPage')
+const loadResult = () => import('./pages/ResultPage')
+const PlayerInfoPage = lazy(loadPlayerInfo)
+const QuizPage = lazy(loadQuiz)
+const ResultPage = lazy(loadResult)
+const AdminPage = lazy(() => import('./pages/AdminPage'))
+
+const pageOrder = ['intro', 'player-info', 'q1', 'q2', 'q3', 'q4', 'q5', 'q6', 'q7', 'result'] as const
+type Page = (typeof pageOrder)[number]
 
 function App() {
   // Keep the production quiz flow unchanged while providing stable result
@@ -71,7 +59,7 @@ function App() {
     const savedLanguage = window.localStorage.getItem(LANGUAGE_STORAGE_KEY)
     return isLanguage(savedLanguage) ? savedLanguage : DEFAULT_LANGUAGE
   })
-  const [pageMotion, setPageMotion] = useState<'idle' | 'leaving'>('idle')
+  const [isNavigating, startNavigation] = useTransition()
   const [playerInfo, setPlayerInfo] = useState<PlayerInfo | null>(null)
   const [privacyConsent, setPrivacyConsent] =
     useState<PrivacyConsent | null>(null)
@@ -80,7 +68,6 @@ function App() {
   const [saveStatus, setSaveStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle')
   const submissionAttempted = useRef(false)
   const submittedAt = useRef('')
-  const pageTimer = useRef<number | null>(null)
 
   const resultEmotion =
     previewEmotion ?? detectDominantEmotion(answers.map((answer) => answer.emotion))
@@ -106,7 +93,7 @@ function App() {
       submissionAttempted.current = true
       setSaveStatus('saving')
 
-      void submitQuizResponse({
+      const submission = {
         submissionId,
         submittedAt: submittedAt.current,
         player: playerInfo,
@@ -117,7 +104,10 @@ function App() {
           flower: result.flower,
           resultTitle: result.resultTitle,
         },
-      })
+      }
+
+      void import('./services/backendApi')
+        .then(({ submitQuizResponse }) => submitQuizResponse(submission))
         .then((status) => {
           if (status !== 'submitted') throw new Error('not_configured')
           setSaveStatus('saved')
@@ -153,17 +143,33 @@ function App() {
     return () => window.removeEventListener('online', retry)
   }, [answers, currentPage, saveStatus, submitCompletedQuizResponse])
 
-  useEffect(() => {
-    return () => {
-      if (pageTimer.current !== null) {
-        window.clearTimeout(pageTimer.current)
-      }
-    }
-  }, [])
+  useLayoutEffect(() => {
+    window.scrollTo({ top: 0, behavior: 'instant' })
+  }, [currentPage])
 
   useEffect(() => {
-    preloadExperienceAssets()
-  }, [])
+    if (isAdminPage || previewQuestion || currentPage === 'result') return
+
+    const connection = (navigator as Navigator & {
+      connection?: { saveData?: boolean; effectiveType?: string }
+    }).connection
+    if (connection?.saveData || connection?.effectiveType?.endsWith('2g')) return
+
+    const nextPage = pageOrder[pageOrder.indexOf(currentPage) + 1]
+    const timer = window.setTimeout(() => {
+      preloadNextPage(nextPage)
+
+      const loadPage = currentPage === 'intro'
+        ? loadPlayerInfo
+        : currentPage === 'player-info'
+          ? loadQuiz
+          : currentPage === 'q7'
+            ? loadResult
+            : null
+      if (loadPage) void loadPage().catch(() => {})
+    }, currentPage === 'intro' ? 750 : 150)
+    return () => window.clearTimeout(timer)
+  }, [currentPage, isAdminPage, previewQuestion])
 
   useEffect(() => {
     window.localStorage.setItem(LANGUAGE_STORAGE_KEY, language)
@@ -175,27 +181,15 @@ function App() {
   }, [language])
 
   const goToPage = (nextPage: Page) => {
-    if (pageTimer.current !== null) {
-      window.clearTimeout(pageTimer.current)
-    }
-
-    if (document.activeElement instanceof HTMLElement) {
-      document.activeElement.blur()
-    }
-
-    setPageMotion('leaving')
-    pageTimer.current = window.setTimeout(() => {
-      setCurrentPage(nextPage)
-      setPageMotion('idle')
-      pageTimer.current = null
-      window.scrollTo({ top: 0, behavior: 'smooth' })
-    }, 140)
+    startNavigation(() => setCurrentPage(nextPage))
   }
 
   const startQuiz = (
     nextPlayerInfo: PlayerInfo,
     nextPrivacyConsent: PrivacyConsent,
   ) => {
+    if (isNavigating) return
+
     const nextSubmissionId =
       globalThis.crypto?.randomUUID?.() ??
       `flower-${Date.now()}-${Math.random().toString(36).slice(2)}`
@@ -224,7 +218,7 @@ function App() {
     emotion: Emotion,
     nextPage: Page,
   ) => {
-    if (pageTimer.current !== null) return
+    if (isNavigating) return
 
     logUsageEvent('answer_select', `q${question}`, `q${question}-${optionId}`, {
       submissionId: submissionId || undefined,
@@ -242,15 +236,21 @@ function App() {
     setAnswers(nextAnswers)
 
     if (nextPage === 'result') {
+      const emotion = detectDominantEmotion(nextAnswers.map((answer) => answer.emotion))
+      preloadNextPage('result', emotion)
       submitCompletedQuizResponse(nextAnswers)
     }
 
     goToPage(nextPage)
   }
 
-  if (isAdminPage) {
-    return <AdminPage />
-  }
+  const loading = (
+    <p className="app-loading" role="status">
+      {language === 'th' ? 'กำลังโหลด…' : 'Loading…'}
+    </p>
+  )
+
+  if (isAdminPage) return <Suspense fallback={loading}><AdminPage /></Suspense>
 
   const pageContent = (() => {
     if (currentPage === 'player-info') {
@@ -263,85 +263,15 @@ function App() {
       )
     }
 
-    if (currentPage === 'q1') {
+    if (currentPage.startsWith('q')) {
+      const number = Number(currentPage.slice(1))
       return (
-        <Q1Page
+        <QuizPage
+          number={number}
           language={language}
           onLanguageChange={setLanguage}
           onAnswer={(optionId, emotion) =>
-            recordAnswer(1, optionId, emotion, 'q2')
-          }
-        />
-      )
-    }
-
-    if (currentPage === 'q2') {
-      return (
-        <Q2Page
-          language={language}
-          onLanguageChange={setLanguage}
-          onAnswer={(optionId, emotion) =>
-            recordAnswer(2, optionId, emotion, 'q3')
-          }
-        />
-      )
-    }
-
-    if (currentPage === 'q3') {
-      return (
-        <Q3Page
-          language={language}
-          onLanguageChange={setLanguage}
-          onAnswer={(optionId, emotion) =>
-            recordAnswer(3, optionId, emotion, 'q4')
-          }
-        />
-      )
-    }
-
-    if (currentPage === 'q4') {
-      return (
-        <Q4Page
-          language={language}
-          onLanguageChange={setLanguage}
-          onAnswer={(optionId, emotion) =>
-            recordAnswer(4, optionId, emotion, 'q5')
-          }
-        />
-      )
-    }
-
-    if (currentPage === 'q5') {
-      return (
-        <Q5Page
-          language={language}
-          onLanguageChange={setLanguage}
-          onAnswer={(optionId, emotion) =>
-            recordAnswer(5, optionId, emotion, 'q6')
-          }
-        />
-      )
-    }
-
-    if (currentPage === 'q6') {
-      return (
-        <Q6Page
-          language={language}
-          onLanguageChange={setLanguage}
-          onAnswer={(optionId, emotion) =>
-            recordAnswer(6, optionId, emotion, 'q7')
-          }
-        />
-      )
-    }
-
-    if (currentPage === 'q7') {
-      return (
-        <Q7Page
-          language={language}
-          onLanguageChange={setLanguage}
-          onAnswer={(optionId, emotion) =>
-            recordAnswer(7, optionId, emotion, 'result')
+            recordAnswer(number, optionId, emotion, pageOrder[pageOrder.indexOf(currentPage) + 1])
           }
         />
       )
@@ -367,19 +297,18 @@ function App() {
         language={language}
         onLanguageChange={setLanguage}
         onStart={() => {
-          goToPage('player-info')
+          if (!isNavigating) goToPage('player-info')
         }}
       />
     )
   })()
 
   return (
-    <div
-      className={`app-page-transition app-page-transition--${pageMotion}`}
-      key={currentPage}
-    >
-      {pageContent}
-    </div>
+    <Suspense fallback={loading}>
+      <div className={currentPage === 'intro' ? '' : 'app-page-transition'} key={currentPage}>
+        {pageContent}
+      </div>
+    </Suspense>
   )
 }
 

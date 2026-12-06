@@ -5,11 +5,7 @@ import {
 } from '../data/emotionResults'
 import type { Language } from '../i18n'
 import LanguageSwitcher from '../components/LanguageSwitcher'
-import daisyImage from '../assets/pict/Daisy-result.png'
-import blueGlobeThistleImage from '../assets/pict/Blue Globe Thistle-result.png'
-import peachRoseImage from '../assets/pict/Peach Rose-result.png'
-import stripedCarnationImage from '../assets/pict/Striped Carnation-result.png'
-import sunflowerImage from '../assets/pict/Sunflower-result.png'
+import { resultFlowerImages } from '../preloadAssets'
 import { submitResultFeedback } from '../services/backendApi'
 import './ResultPage.css'
 
@@ -25,14 +21,6 @@ type ResultPageProps = {
     target: string,
     details?: Record<string, string | number | boolean | null>,
   ) => void
-}
-
-const flowerImages: Record<Emotion, string> = {
-  Hope: sunflowerImage,
-  Anxiety: peachRoseImage,
-  Serenity: daisyImage,
-  Sadness: stripedCarnationImage,
-  Frustration: blueGlobeThistleImage,
 }
 
 function ResultPage({
@@ -97,7 +85,7 @@ function ResultPage({
           <LanguageSwitcher language={language} onChange={onLanguageChange} />
           <img
             className="result-flower-image"
-            src={flowerImages[emotion]}
+            src={resultFlowerImages[emotion]}
             alt={result.flower}
           />
 

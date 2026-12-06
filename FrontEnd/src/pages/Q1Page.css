@@ -11,8 +11,6 @@
     max(12px, env(safe-area-inset-left));
   background: #050405 url('/flower-grid-pixel-bg.webp') center / cover no-repeat;
   box-sizing: border-box;
-  animation: q-page-bg-bloom 760ms cubic-bezier(0.22, 1, 0.36, 1) both;
-  will-change: background-position, filter;
 }
 
 /* Language selection is available before the questionnaire; keep question pages clear. */
@@ -51,7 +49,6 @@
     0 20px 54px rgba(0, 0, 0, 0.42),
     inset 0 1px rgba(255, 232, 206, 0.07);
   box-sizing: border-box;
-  animation: q-panel-rise 700ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .q1-page.q1-page--story-one {
@@ -72,7 +69,7 @@
   padding: 12px;
   overflow: hidden;
   background-color: #f4eee4;
-  background-image: url('../assets/q1-garden-bg.png');
+  background-image: url('../assets/q1-garden-bg.webp');
   background-position: center top;
   background-repeat: no-repeat;
   background-size: 100% auto;
@@ -285,30 +282,6 @@
 
   to {
     background-position: 0 50%;
-  }
-}
-
-@keyframes q-page-bg-bloom {
-  from {
-    filter: brightness(0.82) saturate(0.9);
-    background-position: center 52%;
-  }
-
-  to {
-    filter: brightness(1) saturate(1);
-    background-position: center;
-  }
-}
-
-@keyframes q-panel-rise {
-  from {
-    opacity: 0;
-    transform: translate3d(0, 14px, 0) scale(0.994);
-  }
-
-  to {
-    opacity: 1;
-    transform: translate3d(0, 0, 0) scale(1);
   }
 }
 

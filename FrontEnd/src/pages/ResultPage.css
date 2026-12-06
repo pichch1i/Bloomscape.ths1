@@ -543,7 +543,7 @@
   z-index: -2;
   inset: 0;
   background-color: #f1ece1;
-  background-image: url('../assets/result-page-bg.png');
+  background-image: url('../assets/result-page-bg.webp');
   /* ResultPage.png contains a decorative phone status bar at the top.
      Crop that baked-in strip so the web page does not show a duplicate status. */
   background-position: center -44px;

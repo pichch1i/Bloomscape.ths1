@@ -68,7 +68,7 @@ function QuestionPage({ number, language, onAnswer }: QuestionPageProps) {
                 aria-pressed={isSelected}
                 onClick={() => {
                   setSelectedAnswer(option.id)
-                  window.setTimeout(() => onAnswer(option.id, option.emotion), 240)
+                  onAnswer(option.id, option.emotion)
                 }}
               >
                 <span className="q1-option__text">{option.text[language]}</span>
