@@ -42,7 +42,7 @@ Migration หลักอยู่ที่ `supabase/migrations/20261008000000_
 SUPABASE_URL=... SUPABASE_SERVICE_ROLE_KEY=... ADMIN_EMAIL=... ADMIN_PASSWORD=... npm run supabase:create-admin
 ```
 
-บัญชีจะได้รับ `app_metadata.role = admin` หน้า Admin เปิดได้ที่ `?admin=1`
+บัญชีจะได้รับ `app_metadata.role = admin` หน้า Admin เปิดได้ที่ `/admin` โดยต้องใช้อีเมลเดียวกับ `ADMIN_EMAIL` และรหัสผ่านที่กำหนดไว้
 
 ## ย้ายข้อมูลเดิมจาก Google Sheets
 
@@ -56,7 +56,15 @@ SUPABASE_URL=... SUPABASE_SERVICE_ROLE_KEY=... GOOGLE_SHEETS_WEB_APP_URL=... GOO
 
 ## GitHub Pages
 
-เพิ่ม Repository Variables `VITE_SUPABASE_URL` และ `VITE_SUPABASE_PUBLISHABLE_KEY` ก่อน deploy จากนั้น workflow จะ build ด้วย base path ตามชื่อ repository และสร้างเส้นทาง `/admin` สำหรับหน้า Admin โดยอัตโนมัติ
+ลิงก์หลัก https://pichch1i.github.io/Bloomscape.ths1/
+
+หน้า Admin https://pichch1i.github.io/Bloomscape.ths1/admin/
+
+เพิ่ม Repository Variables `VITE_SUPABASE_URL` และ `VITE_SUPABASE_PUBLISHABLE_KEY` ก่อน deploy จากนั้น workflow จะ build ด้วย base path ตามชื่อ repository และสร้างเส้นทาง `/admin` รวมถึง alias `/boomscape/admin` สำหรับหน้า Admin โดยอัตโนมัติ
+
+`quiz-api` จำกัดการเขียนรวมต่อประเภทคำขอในแต่ละนาที (quiz, feedback และ nickname ประเภทละ 120 ครั้ง และ usage log 3,000 ครั้ง) โดยใช้ตัวนับร่วมใน PostgreSQL ให้ deploy migration ก่อน deploy ฟังก์ชัน
+
+หากเปิดเว็บจากเครื่องอื่นในวง LAN ให้เพิ่ม origin ของเครื่องที่ให้บริการเว็บ (เช่น `http://192.168.1.10:5174`) ใน Supabase secret `QUIZ_ALLOWED_ORIGINS` คั่นด้วยจุลภาคเมื่อมีหลาย origin
 
 ## ตรวจสอบ
 

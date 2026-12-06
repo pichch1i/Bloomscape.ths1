@@ -45,6 +45,8 @@ jobs:
         run: |
           mkdir -p FrontEnd/dist/admin
           cp FrontEnd/dist/index.html FrontEnd/dist/admin/index.html
+          mkdir -p FrontEnd/dist/boomscape/admin
+          cp FrontEnd/dist/index.html FrontEnd/dist/boomscape/admin/index.html
           touch FrontEnd/dist/.nojekyll
 
       - name: Configure Pages

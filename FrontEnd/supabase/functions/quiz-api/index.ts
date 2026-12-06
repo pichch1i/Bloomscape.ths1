@@ -3,16 +3,20 @@ import { createClient } from 'npm:@supabase/supabase-js@2'
 const corsHeaders = {
   'Access-Control-Allow-Headers': 'authorization, apikey, content-type, x-client-info',
   'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
-  'Access-Control-Allow-Origin': '*',
   'Cache-Control': 'no-store',
 }
 
-function jsonResponse(body: unknown, status = 200): Response {
+function jsonResponse(
+  body: unknown,
+  status = 200,
+  headers: Record<string, string> = {},
+): Response {
   return new Response(JSON.stringify(body), {
     status,
     headers: {
       ...corsHeaders,
       'Content-Type': 'application/json; charset=utf-8',
+      ...headers,
     },
   })
 }
@@ -433,7 +437,7 @@ async function handleTouchDesignerGet(request: Request) {
   return jsonResponse({ ok: false, error: 'not_found' }, 404)
 }
 
-Deno.serve(async (request) => {
+async function handleRequest(request: Request): Promise<Response> {
   const optionsResponse = handleOptions(request)
   if (optionsResponse) return optionsResponse
 
@@ -452,14 +456,31 @@ Deno.serve(async (request) => {
 
     const payload = (await request.json()) as Record<string, unknown>
     const action = String(payload.action ?? '')
+    if (!['quiz', 'nickname', 'feedback', 'log'].includes(action)) {
+      return jsonResponse({ ok: false, error: 'invalid_action' }, 400)
+    }
+
     const supabase = createServiceClient()
+    const { data: allowed, error: limitError } = await supabase.rpc(
+      'consume_quiz_write_slot',
+      { p_action: action },
+    )
+    if (limitError) {
+      console.error(limitError)
+      return jsonResponse({ ok: false, error: 'rate_limit_unavailable' }, 503)
+    }
+    if (allowed !== true) {
+      return jsonResponse({ ok: false, error: 'rate_limited' }, 429, {
+        'Retry-After': '60',
+      })
+    }
+
     let body: Record<string, unknown>
 
     if (action === 'quiz') body = await saveQuiz(supabase, payload)
     else if (action === 'nickname') body = await saveNickname(supabase, payload)
     else if (action === 'feedback') body = await saveFeedback(supabase, payload)
-    else if (action === 'log') body = await saveLog(supabase, payload)
-    else return jsonResponse({ ok: false, error: 'invalid_action' }, 400)
+    else body = await saveLog(supabase, payload)
 
     return jsonResponse(body)
   } catch (error) {
@@ -468,4 +489,24 @@ Deno.serve(async (request) => {
     const status = message === 'submission_not_found' ? 404 : 400
     return jsonResponse({ ok: false, error: message }, status)
   }
+}
+
+const allowedBrowserOrigins = new Set([
+  'https://pichch1i.github.io',
+  ...(Deno.env.get('QUIZ_ALLOWED_ORIGINS') ?? '').split(',').map((origin) => origin.trim()),
+])
+
+Deno.serve(async (request) => {
+  const origin = request.headers.get('Origin')
+  if (origin && !allowedBrowserOrigins.has(origin) &&
+    !/^http:\/\/(?:localhost|127\.0\.0\.1|\[::1\])(?::\d+)?$/.test(origin)) {
+    return jsonResponse({ ok: false, error: 'origin_not_allowed' }, 403, {
+      Vary: 'Origin',
+    })
+  }
+
+  const response = await handleRequest(request)
+  response.headers.append('Vary', 'Origin')
+  if (origin) response.headers.set('Access-Control-Allow-Origin', origin)
+  return response
 })

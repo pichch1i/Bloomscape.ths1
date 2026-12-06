@@ -341,6 +341,13 @@
   box-shadow: 0 0 0 3px rgba(227, 166, 117, 0.16);
 }
 
+.admin-login-hint {
+  margin: -2px 0 2px;
+  color: #b9aaa6;
+  font-size: 0.82rem;
+  line-height: 1.5;
+}
+
 .admin-error {
   color: #ffc3b8;
 }

@@ -272,7 +272,7 @@ function AdminPage() {
     return (
       <main className="admin-page">
         <section className="admin-card admin-card--login">
-          <p className="admin-eyebrow">Boomscape Admin</p>
+          <p className="admin-eyebrow">Bloomscape.ths1 Admin</p>
           <h1>ยังไม่ได้ตั้งค่า Supabase</h1>
           <p>
             กรุณาตั้งค่า VITE_SUPABASE_URL และ VITE_SUPABASE_PUBLISHABLE_KEY
@@ -317,7 +317,7 @@ function AdminPage() {
             <div className="admin-sidebar__brand">
               <span>☰</span>
               <div>
-                <strong>Boomscape</strong>
+                <strong>Bloomscape.ths1</strong>
                 <small>Admin menu</small>
               </div>
             </div>
@@ -354,7 +354,7 @@ function AdminPage() {
       <section className="admin-shell" aria-labelledby="admin-title">
         <header className="admin-header">
           <div>
-            <p className="admin-eyebrow">Boomscape Admin</p>
+            <p className="admin-eyebrow">Bloomscape.ths1 Admin</p>
             <h1 id="admin-title">แดชบอร์ดการใช้งานเว็บไซต์</h1>
             <p>ดูข้อมูลคนเข้าเว็บ การกดปุ่ม และผลลัพธ์ล่าสุดจาก Supabase</p>
           </div>
@@ -439,6 +439,10 @@ function AdminPage() {
               autoComplete="current-password"
               required
             />
+            <p className="admin-login-hint">
+              ใช้อีเมล Admin ที่กำหนดใน Supabase ตอนสร้างบัญชี
+              ร่วมกับรหัสผ่านเริ่มต้นที่ได้รับ
+            </p>
             <button type="submit" disabled={status === 'loading'}>
               {status === 'loading' ? 'กำลังเข้าสู่ระบบ' : 'เข้าสู่ระบบ'}
             </button>
