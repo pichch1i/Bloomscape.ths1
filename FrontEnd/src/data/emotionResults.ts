@@ -40,7 +40,7 @@ export const emotionResults: Record<Emotion, EmotionResult> = {
     message: 'ความรู้สึกของคุณมีที่ทาง และไม่จำเป็นต้องรีบจางหาย',
   },
   Frustration: {
-    flower: 'โกลบ ธีสเซิล',
+    flower: 'บลูธีสเซิล',
     reason: 'ความเข้มแข็ง ความแน่วแน่ และการเผชิญความท้าทาย',
     resultTitle: 'ดอกไม้แห่งแรงผลักดัน',
     message: 'แรงที่อยู่ข้างในคุณ ค่อย ๆ เปลี่ยนเป็นการเติบโตได้',
@@ -73,7 +73,7 @@ const englishEmotionResults: Record<Emotion, EmotionResult> = {
     message: 'Your feelings have a place, and they do not need to fade in a hurry.',
   },
   Frustration: {
-    flower: 'Globe Thistle',
+    flower: 'Blue Thistle',
     reason: 'Strength, determination, and the courage to face challenges.',
     resultTitle: 'The flower of inner drive',
     message: 'The energy within you can gradually turn into growth.',
