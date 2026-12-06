@@ -1,4 +1,4 @@
-# Flower Journey + TouchDesigner
+# Bloomscape.ths1 + TouchDesigner
 
 ## เปิดเว็บบนอุปกรณ์อื่นในเครือข่ายเดียวกัน
 
@@ -12,10 +12,4 @@
 
 ระบบ production อ่าน event จาก Supabase โดยตรง ไม่ต้องอ่าน API จากเครื่องที่เปิดเว็บ
 
-ใช้ URL:
-
-```text
-https://PROJECT_REF.supabase.co/functions/v1/quiz-api?action=events&key=TOUCHDESIGNER_API_KEY
-```
-
-รายละเอียดการสร้างโหนด, callback และการจับคู่ `visualIndex` อยู่ที่ [`touchdesigner/README.md`](touchdesigner/README.md)
+ดูคำสั่งติดตั้งตัวรับใน TouchDesigner และลำดับการต่อภาพใน [คู่มือเชื่อม TouchDesigner](touchdesigner/README.md)

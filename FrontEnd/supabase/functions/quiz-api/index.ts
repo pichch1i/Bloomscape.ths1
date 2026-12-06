@@ -376,7 +376,8 @@ async function handleTouchDesignerGet(request: Request) {
 
   const expectedKey = Deno.env.get('TOUCHDESIGNER_API_KEY')
 
-  if (!expectedKey || url.searchParams.get('key') !== expectedKey) {
+  const providedKey = request.headers.get('x-touchdesigner-key') ?? url.searchParams.get('key')
+  if (!expectedKey || providedKey !== expectedKey) {
     return jsonResponse({ ok: false, error: 'unauthorized' }, 401)
   }
 
@@ -409,19 +410,17 @@ async function handleTouchDesignerGet(request: Request) {
     let query = supabase
       .from('touchdesigner_events')
       .select('*')
-      .order('cursor', { ascending: true })
-      .limit(50)
+      .order('cursor', { ascending: after !== null })
+      .limit(after === null ? 1 : 50)
 
-    if (after === null) {
-      query = query.order('cursor', { ascending: false }).limit(1)
-    } else {
+    if (after !== null) {
       query = query.gt('cursor', after)
     }
 
     const { data, error } = await query
     if (error) throw error
 
-    const rows = after === null ? [...(data ?? [])].reverse() : data ?? []
+    const rows = data ?? []
     const cursor = rows.length
       ? Number(rows[rows.length - 1].cursor)
       : after ?? 0

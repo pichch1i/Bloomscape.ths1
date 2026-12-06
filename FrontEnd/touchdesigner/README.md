@@ -2,29 +2,31 @@
 
 TouchDesigner อ่าน event จาก Supabase Edge Function โดยตรง จึงไม่ต้องเปิด local bridge และไม่รับข้อมูลชื่อ อายุ อาชีพ หรือคำตอบรายข้อ
 
-## URL
+## ติดตั้งในโปรเจกต์ TouchDesigner
 
-```text
-https://PROJECT_REF.supabase.co/functions/v1/quiz-api?action=events&key=TOUCHDESIGNER_API_KEY
+`FrontEnd/.env.touchdesigner.local` บนเครื่องจัดแสดงต้องมี `SUPABASE_QUIZ_API_URL` และ `TOUCHDESIGNER_API_KEY` ที่ตรงกับ secret บน Supabase เก็บไฟล์นี้ไว้บนเครื่องเท่านั้น
+
+บนเครื่องนี้สามารถลาก [BloomscapeFeed.tox](../../artifacts/BloomscapeFeed.tox) เข้า Network Editor ได้เลย หากย้ายโปรเจกต์ไปเครื่องอื่น ให้ติดตั้งด้วยสคริปต์ด้านล่างจากโฟลเดอร์โปรเจกต์บนเครื่องนั้น หรือกำหนดสองตัวแปรข้างต้นใน environment ของ TouchDesigner
+
+เปิด Textport ของโปรเจกต์ TouchDesigner แล้วรันคำสั่งนี้ โดยเปลี่ยน path ให้ตรงกับเครื่องที่ใช้งาน
+
+```python
+import runpy; runpy.run_path('/Users/pichch1i/FlowerWeb/FrontEnd/touchdesigner/setup_touchdesigner.py', init_globals={'op': op})
 ```
 
-`TOUCHDESIGNER_API_KEY` ต้องตรงกับ secret ที่ตั้งด้วย `supabase secrets set` ห้ามใส่ key นี้ใน frontend หรือ Git
+สคริปต์สร้าง `/project1/bloomscape_feed` ถ้าโปรเจกต์ใช้ COMP อื่น ให้ระบุ path ผ่าน `BLOOMSCAPE_PARENT` ใน `init_globals` เมื่อ timeline เล่นอยู่ ระบบจะเช็กผลประมาณทุก 1.5 วินาที เริ่มจากผลล่าสุดที่มีอยู่และอ่านผลถัดไปตามลำดับ
 
-ตรวจ schema แบบไม่ใช้ key ได้ที่:
+เปิด `flower_result` เพื่อตรวจว่าได้รับผล จากนั้นต่อภาพทั้งห้าเข้า `flower_switch` ตามลำดับด้านล่างและใช้เอาต์พุตของ Base COMP ในฉาก หากต้องการเรียกเอฟเฟกต์ต่ออีเวนต์ ให้เพิ่ม Text DAT ชื่อ `flower_event_handler` ใน Base COMP และสร้างฟังก์ชัน `onFlowerEvent(event)` ข้างใน สามารถใช้ `event['eventType'] == 'result'` เพื่อเริ่มเอฟเฟกต์เฉพาะเมื่อมีผลใหม่
+
+## API
+
+ตัวรับส่ง `GET` ไปยัง URL ด้านล่าง พร้อม header `x-touchdesigner-key` และเติม `after` หลังได้รับ cursor
 
 ```text
-https://PROJECT_REF.supabase.co/functions/v1/quiz-api?action=touchdesigner-info
+https://vdiqmjjhowzhhfldjcts.supabase.co/functions/v1/quiz-api?action=events
 ```
 
-## โหนด
-
-1. Web Client DAT ชื่อ `flower_api`
-2. Table DAT ชื่อ `flower_result`
-3. Switch TOP ชื่อ `flower_switch`
-4. Timer CHOP เรียก request ทุก 1–2 วินาที
-5. ใช้ `web_client_callbacks.py` เป็น callbacks ของ Web Client DAT
-
-callback จะเก็บ `cursor`, เติม `after=CURSOR` ใน URL อัตโนมัติ และรับ event ทั้ง `result` กับ `nickname_updated`
+ใช้ `action=touchdesigner-info` เพื่อตรวจ schema โดยไม่ต้องใช้ key ตัวรับรองรับ event `result` และ `nickname_updated`
 
 ## การจับคู่ภาพ
 

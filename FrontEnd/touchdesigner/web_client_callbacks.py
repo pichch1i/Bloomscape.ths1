@@ -1,8 +1,11 @@
 import json
+import os
+from pathlib import Path
+from time import monotonic
+from urllib.parse import urlsplit
 
 
 _last_event_id = None
-_cursor = None
 _nickname_max_length = 7
 _flower_indices = {
     'sunflower': 0,
@@ -65,8 +68,6 @@ def _process_event(event):
     if not event_id or event_id == _last_event_id:
         return False
 
-    _last_event_id = event_id
-
     result_table = op('flower_result')
 
     if result_table is not None:
@@ -95,6 +96,14 @@ def _process_event(event):
     if flower_switch is not None:
         flower_switch.par.index = event['visualIndex']
 
+    _last_event_id = event_id
+    event_handler = op('flower_event_handler')
+    if event_handler is not None:
+        try:
+            event_handler.module.onFlowerEvent(event)
+        except Exception as error:
+            debug('Flower event handler failed:', error)
+
     debug(
         'New flower result:',
         event.get('flowerId'),
@@ -105,11 +114,6 @@ def _process_event(event):
 
 
 def _update_cursor_url(webClientDAT, cursor):
-    # Apps Script's `action=events` returns a cursor. Passing it back as `after`
-    # lets TouchDesigner receive every new submission instead of only the latest.
-    if not cursor:
-        return
-
     for parameter_name in ('url', 'requesturl', 'uri'):
         parameter = getattr(webClientDAT.par, parameter_name, None)
 
@@ -126,6 +130,46 @@ def _update_cursor_url(webClientDAT, cursor):
         return
 
 
+def poll(webClientDAT):
+    # The Execute DAT calls this every frame. Use wall time and one request at a time.
+    now = monotonic()
+    if webClientDAT.connections or now < webClientDAT.fetch('next_flower_poll', 0, search=False):
+        return
+
+    webClientDAT.store('next_flower_poll', now + 1.5)
+    try:
+        config = {}
+        config_path = webClientDAT.fetch('flower_config_path', '', search=False)
+        project_config = Path(project.folder) / '.env.touchdesigner.local'
+        if project_config.is_file():
+            config_path = project_config
+        if config_path:
+            for line in Path(config_path).read_text(encoding='utf-8-sig').splitlines():
+                if line.strip() and not line.lstrip().startswith('#') and '=' in line:
+                    name, value = line.split('=', 1)
+                    config[name.strip()] = value.strip().strip('"').strip("'")
+
+        url = os.environ.get('SUPABASE_QUIZ_API_URL') or config.get('SUPABASE_QUIZ_API_URL', '')
+        key = os.environ.get('TOUCHDESIGNER_API_KEY') or config.get('TOUCHDESIGNER_API_KEY', '')
+        endpoint = urlsplit(url)
+        if endpoint.scheme != 'https' or not (endpoint.hostname or '').endswith('.supabase.co'):
+            raise ValueError('Set SUPABASE_QUIZ_API_URL to the Supabase HTTPS endpoint')
+        if not key:
+            raise ValueError('Set TOUCHDESIGNER_API_KEY on this machine')
+
+        params = {'action': 'events'}
+        cursor = webClientDAT.fetch('flower_cursor', None, search=False)
+        if cursor is not None:
+            params['after'] = str(cursor)
+        webClientDAT.request(
+            endpoint._replace(query='', fragment='').geturl(), 'GET',
+            header={'x-touchdesigner-key': key}, pars=params, timeout=5000,
+        )
+    except (OSError, ValueError) as error:
+        webClientDAT.store('next_flower_poll', now + 10)
+        debug('Flower feed configuration:', error)
+
+
 def onConnect(webClientDAT):
     return
 
@@ -135,8 +179,6 @@ def onDisconnect(webClientDAT):
 
 
 def onResponse(webClientDAT, statusCode, headerDict, data):
-    global _cursor
-
     code = statusCode.get('code', 0) if isinstance(statusCode, dict) else statusCode
 
     if _as_int(code, 0) != 200:
@@ -147,6 +189,10 @@ def onResponse(webClientDAT, statusCode, headerDict, data):
         payload = json.loads(data)
     except Exception as error:
         debug('Flower API JSON error:', error)
+        return
+
+    if not isinstance(payload, dict):
+        debug('Flower API error: response must be an object')
         return
 
     if not payload.get('ok'):
@@ -160,11 +206,20 @@ def onResponse(webClientDAT, statusCode, headerDict, data):
             debug('Flower API error: events must be a list')
             return
 
+        cursor = payload.get('cursor')
+        previous_cursor = webClientDAT.fetch('flower_cursor', None, search=False)
+        if not isinstance(cursor, int) or cursor < 0 or (
+            previous_cursor is not None and cursor < previous_cursor
+        ):
+            debug('Flower API ignored an invalid or stale cursor')
+            return
+
         for event in events:
             _process_event(event)
 
-        _cursor = payload.get('cursor', _cursor)
-        _update_cursor_url(webClientDAT, _cursor)
+        webClientDAT.store('flower_cursor', cursor)
+        if not webClientDAT.fetch('flower_config_path', '', search=False):
+            _update_cursor_url(webClientDAT, cursor)
         return
 
     if not payload.get('hasResult'):
