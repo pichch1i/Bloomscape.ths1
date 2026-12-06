@@ -8,10 +8,9 @@ export type QuestionPageProps = {
   onLanguageChange: (language: Language) => void
   onAnswer: (optionId: QuestionOption['id'], emotion: QuestionOption['emotion']) => void
   selectedOptionId?: QuestionOption['id']
-  readOnly?: boolean
 }
 
-function QuestionPage({ number, language, onAnswer, selectedOptionId, readOnly }: QuestionPageProps) {
+function QuestionPage({ number, language, onAnswer, selectedOptionId }: QuestionPageProps) {
   const question = questions[number]
   const suffix = number === 1 ? ' q1-page--story-one' : ` q${number}-page`
   const panelSuffix = number === 1 ? ' q1-panel--story-one' : ` q${number}-panel`
@@ -64,7 +63,6 @@ function QuestionPage({ number, language, onAnswer, selectedOptionId, readOnly }
                 key={option.id}
                 className={`q1-option${isSelected ? ' q1-option--selected' : ''}`}
                 type="button"
-                disabled={readOnly}
                 data-emotion={option.emotion}
                 aria-pressed={isSelected}
                 onClick={() => onAnswer(option.id, option.emotion)}
@@ -74,13 +72,6 @@ function QuestionPage({ number, language, onAnswer, selectedOptionId, readOnly }
             )
           })}
         </div>
-        {readOnly && (
-          <p>
-            {language === 'th'
-              ? 'หน้านี้ใช้ดูคำตอบเดิม ใช้ปุ่มเดินหน้าของเบราว์เซอร์เพื่อกลับไปดูผล'
-              : 'You’re reviewing your answers. Use your browser’s Forward button to return to your result.'}
-          </p>
-        )}
       </section>
     </main>
   )

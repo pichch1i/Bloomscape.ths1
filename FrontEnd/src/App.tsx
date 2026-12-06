@@ -57,6 +57,7 @@ function App() {
   )
   const [historySession] = useState(() => globalThis.crypto?.randomUUID?.() ?? String(Date.now()))
   const activePage = useRef(currentPage)
+  const furthestPageIndex = useRef(pageOrder.indexOf('player-info'))
   const trackHistory = !isAdminPage && !previewEmotion && !previewQuestion
   const [language, setLanguage] = useState<Language>(() => {
     const savedLanguage = window.localStorage.getItem(LANGUAGE_STORAGE_KEY)
@@ -162,6 +163,20 @@ function App() {
       const page = state?.bloomscape === historySession && state.page && pageOrder.includes(state.page)
         ? state.page
         : 'intro'
+      const index = pageOrder.indexOf(page)
+
+      if (submittedAt.current && page !== 'intro' && page !== 'result') {
+        // Skip the completed run's intermediate entries in the direction of travel.
+        const destination = activePage.current === 'result' ? 'intro' : 'result'
+        window.history.go(pageOrder.indexOf(destination) - index)
+        return
+      }
+
+      if (index > furthestPageIndex.current) {
+        window.history.go(furthestPageIndex.current - index)
+        return
+      }
+
       activePage.current = page
       startNavigation(() => setCurrentPage(page))
     }
@@ -234,6 +249,7 @@ function App() {
     setPlayerInfo(nextPlayerInfo)
     setPrivacyConsent(nextPrivacyConsent)
     setAnswers([])
+    furthestPageIndex.current = pageOrder.indexOf('q1')
     activeSubmissionId.current = nextSubmissionId
     setSubmissionId(nextSubmissionId)
     submissionAttempted.current = false
@@ -257,6 +273,7 @@ function App() {
     nextPage: Page,
   ) => {
     if (isNavigating || activePage.current !== currentPage || submittedAt.current) return
+    if (trackHistory && answers.length < question - 1) return
 
     logUsageEvent('answer_select', `q${question}`, `q${question}-${optionId}`, {
       submissionId: submissionId || undefined,
@@ -272,6 +289,7 @@ function App() {
     ]
 
     setAnswers(nextAnswers)
+    furthestPageIndex.current = pageOrder.indexOf(nextPage)
 
     if (nextPage === 'result') {
       const emotion = detectDominantEmotion(nextAnswers.map((answer) => answer.emotion))
@@ -297,7 +315,7 @@ function App() {
           language={language}
           onLanguageChange={setLanguage}
           onContinue={startQuiz}
-          initialPlayer={playerInfo}
+          initialPlayer={hasReachedResult ? null : playerInfo}
           consentAccepted={Boolean(privacyConsent && !hasReachedResult)}
         />
       )
@@ -311,7 +329,6 @@ function App() {
           language={language}
           onLanguageChange={setLanguage}
           selectedOptionId={answers.find((answer) => answer.question === number)?.optionId}
-          readOnly={hasReachedResult}
           onAnswer={(optionId, emotion) =>
             recordAnswer(number, optionId, emotion, pageOrder[pageOrder.indexOf(currentPage) + 1])
           }
@@ -324,7 +341,21 @@ function App() {
         language={language}
         onLanguageChange={setLanguage}
         onStart={() => {
-          if (!isNavigating && activePage.current === 'intro') goToPage('player-info')
+          if (isNavigating || activePage.current !== 'intro') return
+
+          if (submittedAt.current) {
+            activeSubmissionId.current = ''
+            submittedAt.current = ''
+            submissionAttempted.current = false
+            furthestPageIndex.current = pageOrder.indexOf('player-info')
+            setPlayerInfo(null)
+            setPrivacyConsent(null)
+            setAnswers([])
+            setSubmissionId('')
+            setSaveStatus('idle')
+          }
+
+          goToPage('player-info')
         }}
       />
     )
