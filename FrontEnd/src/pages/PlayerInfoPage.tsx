@@ -32,7 +32,7 @@ const occupations = [
 const genders = [
   { value: 'female', th: 'หญิง', en: 'Female' },
   { value: 'male', th: 'ชาย', en: 'Male' },
-  { value: 'non-binary', th: 'ไม่ระบุ/เพศอื่น ๆ', en: 'Non-binary / other' },
+  { value: 'non-binary', th: 'เพศอื่นๆ', en: 'Non-binary / other' },
   { value: 'prefer-not-to-say', th: 'ไม่ประสงค์ระบุ', en: 'Prefer not to say' },
 ] as const
 
