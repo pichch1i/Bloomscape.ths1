@@ -20,6 +20,8 @@ type PlayerInfoPageProps = {
   language: Language
   onLanguageChange: (language: Language) => void
   onContinue: (playerInfo: PlayerInfo, privacyConsent: PrivacyConsent) => void
+  initialPlayer: PlayerInfo | null
+  consentAccepted: boolean
 }
 
 const occupations = [
@@ -36,13 +38,24 @@ const genders = [
   { value: 'prefer-not-to-say', th: 'ไม่ประสงค์ระบุ', en: 'Prefer not to say' },
 ] as const
 
-function PlayerInfoPage({ language, onLanguageChange, onContinue }: PlayerInfoPageProps) {
+function PlayerInfoPage({
+  language, onLanguageChange, onContinue, initialPlayer, consentAccepted,
+}: PlayerInfoPageProps) {
   const isThai = language === 'th'
-  const [age, setAge] = useState('')
-  const [isCustomAge, setIsCustomAge] = useState(false)
-  const [gender, setGender] = useState('')
-  const [occupationChoice, setOccupationChoice] = useState('')
-  const [customOccupation, setCustomOccupation] = useState('')
+  const [age, setAge] = useState(initialPlayer ? String(initialPlayer.age) : '')
+  const [isCustomAge, setIsCustomAge] = useState((initialPlayer?.age ?? 0) > MAX_LISTED_AGE)
+  const [gender, setGender] = useState(() => (
+    genders.find(({ th, en }) => th === initialPlayer?.gender || en === initialPlayer?.gender)?.value ?? ''
+  ))
+  const [occupationChoice, setOccupationChoice] = useState(() => {
+    if (!initialPlayer) return ''
+    return occupations.find(({ th, en }) =>
+      th === initialPlayer.occupation || en === initialPlayer.occupation,
+    )?.value ?? 'other'
+  })
+  const [customOccupation, setCustomOccupation] = useState(
+    occupationChoice === 'other' ? initialPlayer?.occupation ?? '' : '',
+  )
 
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -55,7 +68,7 @@ function PlayerInfoPage({ language, onLanguageChange, onContinue }: PlayerInfoPa
       {
         fullName: String(formData.get('fullName') ?? '').trim(),
         age: Number(age),
-        gender: String(formData.get('gender') ?? '').trim(),
+        gender: genders.find(({ value }) => value === gender)?.[language] ?? '',
         occupation:
           occupationChoice === 'other'
             ? customOccupation.trim()
@@ -94,6 +107,7 @@ function PlayerInfoPage({ language, onLanguageChange, onContinue }: PlayerInfoPa
               type="text"
               name="fullName"
               autoComplete="name"
+              defaultValue={initialPlayer?.fullName}
               placeholder={isThai ? 'ชื่อของคุณ' : 'Your name'}
               required
             />
@@ -164,7 +178,7 @@ function PlayerInfoPage({ language, onLanguageChange, onContinue }: PlayerInfoPa
                 >
                   <option value="">{isThai ? 'เลือกเพศ' : 'Select gender'}</option>
                   {genders.map((gender) => (
-                    <option key={gender.value} value={gender[language]}>
+                    <option key={gender.value} value={gender.value}>
                       {gender[language]}
                     </option>
                   ))}
@@ -208,7 +222,7 @@ function PlayerInfoPage({ language, onLanguageChange, onContinue }: PlayerInfoPa
                   placeholder={isThai ? 'ระบุอาชีพของคุณ' : 'Enter your occupation'}
                   value={customOccupation}
                   onChange={(event) => setCustomOccupation(event.target.value)}
-                  autoFocus
+                  autoFocus={!initialPlayer}
                   required
                 />
               )}
@@ -299,7 +313,7 @@ function PlayerInfoPage({ language, onLanguageChange, onContinue }: PlayerInfoPa
           </section>
 
           <label className="journey-consent">
-            <input type="checkbox" name="dataConsent" required />
+            <input type="checkbox" name="dataConsent" defaultChecked={consentAccepted} required />
             <span>
               {isThai
                 ? 'ฉันได้อ่านและรับทราบประกาศความเป็นส่วนตัวข้างต้น และยินยอมให้เก็บรวบรวม ใช้ และบันทึกข้อมูลตามวัตถุประสงค์ที่แจ้งไว้'

@@ -55,6 +55,9 @@ function App() {
   const [currentPage, setCurrentPage] = useState<Page>(
     previewQuestion ?? (previewEmotion ? 'result' : 'intro'),
   )
+  const [historySession] = useState(() => globalThis.crypto?.randomUUID?.() ?? String(Date.now()))
+  const activePage = useRef(currentPage)
+  const trackHistory = !isAdminPage && !previewEmotion && !previewQuestion
   const [language, setLanguage] = useState<Language>(() => {
     const savedLanguage = window.localStorage.getItem(LANGUAGE_STORAGE_KEY)
     return isLanguage(savedLanguage) ? savedLanguage : DEFAULT_LANGUAGE
@@ -65,7 +68,9 @@ function App() {
     useState<PrivacyConsent | null>(null)
   const [answers, setAnswers] = useState<QuizAnswer[]>([])
   const [submissionId, setSubmissionId] = useState('')
+  const activeSubmissionId = useRef('')
   const [saveStatus, setSaveStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle')
+  const hasReachedResult = saveStatus !== 'idle'
   const submissionAttempted = useRef(false)
   const submittedAt = useRef('')
 
@@ -110,9 +115,10 @@ function App() {
         .then(({ submitQuizResponse }) => submitQuizResponse(submission))
         .then((status) => {
           if (status !== 'submitted') throw new Error('not_configured')
-          setSaveStatus('saved')
+          if (activeSubmissionId.current === submissionId) setSaveStatus('saved')
         })
         .catch(() => {
+          if (activeSubmissionId.current !== submissionId) return
           submissionAttempted.current = false
           setSaveStatus('error')
         })
@@ -146,6 +152,22 @@ function App() {
   useLayoutEffect(() => {
     window.scrollTo({ top: 0, behavior: 'instant' })
   }, [currentPage])
+
+  useLayoutEffect(() => {
+    if (!trackHistory) return
+
+    window.history.replaceState({ bloomscape: historySession, page: 'intro' }, '')
+    const restorePage = (event: PopStateEvent) => {
+      const state = event.state as { bloomscape?: string; page?: Page } | null
+      const page = state?.bloomscape === historySession && state.page && pageOrder.includes(state.page)
+        ? state.page
+        : 'intro'
+      activePage.current = page
+      startNavigation(() => setCurrentPage(page))
+    }
+    window.addEventListener('popstate', restorePage)
+    return () => window.removeEventListener('popstate', restorePage)
+  }, [historySession, startNavigation, trackHistory])
 
   useEffect(() => {
     if (isAdminPage || previewQuestion || currentPage === 'result') return
@@ -181,6 +203,10 @@ function App() {
   }, [language])
 
   const goToPage = (nextPage: Page) => {
+    if (trackHistory) {
+      window.history.pushState({ bloomscape: historySession, page: nextPage }, '')
+    }
+    activePage.current = nextPage
     startNavigation(() => setCurrentPage(nextPage))
   }
 
@@ -188,7 +214,18 @@ function App() {
     nextPlayerInfo: PlayerInfo,
     nextPrivacyConsent: PrivacyConsent,
   ) => {
-    if (isNavigating) return
+    if (isNavigating || activePage.current !== currentPage) return
+
+    if (playerInfo && !submittedAt.current &&
+      playerInfo.fullName === nextPlayerInfo.fullName &&
+      playerInfo.age === nextPlayerInfo.age &&
+      playerInfo.gender === nextPlayerInfo.gender &&
+      playerInfo.occupation === nextPlayerInfo.occupation
+    ) {
+      setPrivacyConsent(nextPrivacyConsent)
+      goToPage('q1')
+      return
+    }
 
     const nextSubmissionId =
       globalThis.crypto?.randomUUID?.() ??
@@ -197,6 +234,7 @@ function App() {
     setPlayerInfo(nextPlayerInfo)
     setPrivacyConsent(nextPrivacyConsent)
     setAnswers([])
+    activeSubmissionId.current = nextSubmissionId
     setSubmissionId(nextSubmissionId)
     submissionAttempted.current = false
     submittedAt.current = ''
@@ -218,7 +256,7 @@ function App() {
     emotion: Emotion,
     nextPage: Page,
   ) => {
-    if (isNavigating) return
+    if (isNavigating || activePage.current !== currentPage || submittedAt.current) return
 
     logUsageEvent('answer_select', `q${question}`, `q${question}-${optionId}`, {
       submissionId: submissionId || undefined,
@@ -259,6 +297,8 @@ function App() {
           language={language}
           onLanguageChange={setLanguage}
           onContinue={startQuiz}
+          initialPlayer={playerInfo}
+          consentAccepted={Boolean(privacyConsent && !hasReachedResult)}
         />
       )
     }
@@ -270,24 +310,11 @@ function App() {
           number={number}
           language={language}
           onLanguageChange={setLanguage}
+          selectedOptionId={answers.find((answer) => answer.question === number)?.optionId}
+          readOnly={hasReachedResult}
           onAnswer={(optionId, emotion) =>
             recordAnswer(number, optionId, emotion, pageOrder[pageOrder.indexOf(currentPage) + 1])
           }
-        />
-      )
-    }
-
-    if (currentPage === 'result') {
-      return (
-        <ResultPage
-          language={language}
-          onLanguageChange={setLanguage}
-          emotion={resultEmotion}
-          submissionId={submissionId}
-          saveStatus={saveStatus}
-          onRetrySave={() => submitCompletedQuizResponse(answers)}
-          onLog={privacyConsent ? (eventType, target, details) =>
-            logUsageEvent(eventType, 'result', target, { submissionId, details }) : undefined}
         />
       )
     }
@@ -297,7 +324,7 @@ function App() {
         language={language}
         onLanguageChange={setLanguage}
         onStart={() => {
-          if (!isNavigating) goToPage('player-info')
+          if (!isNavigating && activePage.current === 'intro') goToPage('player-info')
         }}
       />
     )
@@ -305,9 +332,26 @@ function App() {
 
   return (
     <Suspense fallback={loading}>
-      <div className={currentPage === 'intro' ? '' : 'app-page-transition'} key={currentPage}>
-        {pageContent}
-      </div>
+      {currentPage !== 'result' && (
+        <div className={currentPage === 'intro' ? '' : 'app-page-transition'} key={currentPage}>
+          {pageContent}
+        </div>
+      )}
+      {(currentPage === 'result' || hasReachedResult) && (
+        <div className="app-page-transition" hidden={currentPage !== 'result'}>
+          <ResultPage
+            key={submissionId}
+            language={language}
+            onLanguageChange={setLanguage}
+            emotion={resultEmotion}
+            submissionId={submissionId}
+            saveStatus={saveStatus}
+            onRetrySave={() => submitCompletedQuizResponse(answers)}
+            onLog={privacyConsent ? (eventType, target, details) =>
+              logUsageEvent(eventType, 'result', target, { submissionId, details }) : undefined}
+          />
+        </div>
+      )}
     </Suspense>
   )
 }

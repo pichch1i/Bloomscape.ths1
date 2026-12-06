@@ -1,16 +1,17 @@
-import { Fragment, useState } from 'react'
+import { Fragment } from 'react'
 import { questions, type QuestionOption } from '../data/questions'
 import type { Language } from '../i18n'
 
-type QuestionPageProps = {
+export type QuestionPageProps = {
   number: number
   language: Language
   onLanguageChange: (language: Language) => void
   onAnswer: (optionId: QuestionOption['id'], emotion: QuestionOption['emotion']) => void
+  selectedOptionId?: QuestionOption['id']
+  readOnly?: boolean
 }
 
-function QuestionPage({ number, language, onAnswer }: QuestionPageProps) {
-  const [selectedAnswer, setSelectedAnswer] = useState<string | null>(null)
+function QuestionPage({ number, language, onAnswer, selectedOptionId, readOnly }: QuestionPageProps) {
   const question = questions[number]
   const suffix = number === 1 ? ' q1-page--story-one' : ` q${number}-page`
   const panelSuffix = number === 1 ? ' q1-panel--story-one' : ` q${number}-panel`
@@ -57,25 +58,29 @@ function QuestionPage({ number, language, onAnswer }: QuestionPageProps) {
           aria-label={language === 'th' ? 'เลือกคำตอบหนึ่งข้อ' : 'Choose one answer'}
         >
           {question.options.map((option) => {
-            const isSelected = selectedAnswer === option.id
+            const isSelected = selectedOptionId === option.id
             return (
               <button
                 key={option.id}
                 className={`q1-option${isSelected ? ' q1-option--selected' : ''}`}
                 type="button"
-                disabled={selectedAnswer !== null}
+                disabled={readOnly}
                 data-emotion={option.emotion}
                 aria-pressed={isSelected}
-                onClick={() => {
-                  setSelectedAnswer(option.id)
-                  onAnswer(option.id, option.emotion)
-                }}
+                onClick={() => onAnswer(option.id, option.emotion)}
               >
                 <span className="q1-option__text">{option.text[language]}</span>
               </button>
             )
           })}
         </div>
+        {readOnly && (
+          <p>
+            {language === 'th'
+              ? 'หน้านี้ใช้ดูคำตอบเดิม ใช้ปุ่มเดินหน้าของเบราว์เซอร์เพื่อกลับไปดูผล'
+              : 'You’re reviewing your answers. Use your browser’s Forward button to return to your result.'}
+          </p>
+        )}
       </section>
     </main>
   )
