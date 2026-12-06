@@ -10,10 +10,17 @@ type SubmissionStatus = 'submitted' | 'not-configured'
 
 async function invokeQuizApi(body: Record<string, unknown>): Promise<void> {
   const client = requireSupabase()
-  const { error } = await client.functions.invoke('quiz-api', { body })
+  for (const delay of [0, 1000, 3000]) {
+    if (delay) {
+      await new Promise<void>((resolve) => window.setTimeout(resolve, delay))
+    }
+    const { error } = await client.functions.invoke('quiz-api', { body, timeout: 8000 })
+    if (!error) return
 
-  if (error) {
-    throw error
+    const response = 'context' in error ? error.context : undefined
+    if (delay === 3000 || (response instanceof Response && response.status < 500)) {
+      throw error
+    }
   }
 }
 

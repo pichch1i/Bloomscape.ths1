@@ -77,7 +77,9 @@ function App() {
     useState<PrivacyConsent | null>(null)
   const [answers, setAnswers] = useState<QuizAnswer[]>([])
   const [submissionId, setSubmissionId] = useState('')
+  const [saveStatus, setSaveStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle')
   const submissionAttempted = useRef(false)
+  const submittedAt = useRef('')
   const pageTimer = useRef<number | null>(null)
 
   const resultEmotion =
@@ -100,13 +102,13 @@ function App() {
         completedAnswers.map((answer) => answer.emotion),
       )
       const result = getEmotionResult(completedEmotion, language)
-      const submittedAt = new Date().toISOString()
-
+      submittedAt.current ||= new Date().toISOString()
       submissionAttempted.current = true
+      setSaveStatus('saving')
 
       void submitQuizResponse({
         submissionId,
-        submittedAt,
+        submittedAt: submittedAt.current,
         player: playerInfo,
         consent: privacyConsent,
         answers: completedAnswers,
@@ -115,26 +117,28 @@ function App() {
           flower: result.flower,
           resultTitle: result.resultTitle,
         },
-      }).catch(() => {
-        submissionAttempted.current = false
       })
+        .then((status) => {
+          if (status !== 'submitted') throw new Error('not_configured')
+          setSaveStatus('saved')
+        })
+        .catch(() => {
+          submissionAttempted.current = false
+          setSaveStatus('error')
+        })
     },
     [isAdminPage, language, playerInfo, privacyConsent, submissionId],
   )
 
   useEffect(() => {
-    if (isAdminPage || !privacyConsent) {
+    if (isAdminPage || !privacyConsent || currentPage === 'player-info') {
       return
     }
 
     logUsageEvent('page_view', currentPage, currentPage, {
       submissionId: submissionId || undefined,
-      details: {
-        answersCount: answers.length,
-      },
     })
   }, [
-    answers.length,
     currentPage,
     isAdminPage,
     privacyConsent,
@@ -142,16 +146,12 @@ function App() {
   ])
 
   useEffect(() => {
-    if (isAdminPage) {
-      return
-    }
+    if (currentPage !== 'result' || saveStatus !== 'error') return
 
-    if (currentPage !== 'result') {
-      return
-    }
-
-    submitCompletedQuizResponse(answers)
-  }, [answers, currentPage, isAdminPage, submitCompletedQuizResponse])
+    const retry = () => submitCompletedQuizResponse(answers)
+    window.addEventListener('online', retry)
+    return () => window.removeEventListener('online', retry)
+  }, [answers, currentPage, saveStatus, submitCompletedQuizResponse])
 
   useEffect(() => {
     return () => {
@@ -205,6 +205,8 @@ function App() {
     setAnswers([])
     setSubmissionId(nextSubmissionId)
     submissionAttempted.current = false
+    submittedAt.current = ''
+    setSaveStatus('idle')
     logUsageEvent('form_submit', 'player-info', 'player-info-submit', {
       submissionId: nextSubmissionId,
       details: {
@@ -222,6 +224,8 @@ function App() {
     emotion: Emotion,
     nextPage: Page,
   ) => {
+    if (pageTimer.current !== null) return
+
     logUsageEvent('answer_select', `q${question}`, `q${question}-${optionId}`, {
       submissionId: submissionId || undefined,
       details: {
@@ -350,12 +354,10 @@ function App() {
           onLanguageChange={setLanguage}
           emotion={resultEmotion}
           submissionId={submissionId}
-          onLog={(eventType, target, details) =>
-            logUsageEvent(eventType, 'result', target, {
-              submissionId: submissionId || undefined,
-              details,
-            })
-          }
+          saveStatus={saveStatus}
+          onRetrySave={() => submitCompletedQuizResponse(answers)}
+          onLog={privacyConsent ? (eventType, target, details) =>
+            logUsageEvent(eventType, 'result', target, { submissionId, details }) : undefined}
         />
       )
     }

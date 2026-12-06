@@ -485,7 +485,10 @@ async function handleRequest(request: Request): Promise<Response> {
     return jsonResponse(body)
   } catch (error) {
     console.error(error)
-    const message = error instanceof Error ? error.message : 'invalid_request'
+    if (!(error instanceof Error) || error.message === 'server_not_configured') {
+      return jsonResponse({ ok: false, error: 'write_unavailable' }, 503)
+    }
+    const message = error.message
     const status = message === 'submission_not_found' ? 404 : 400
     return jsonResponse({ ok: false, error: message }, status)
   }

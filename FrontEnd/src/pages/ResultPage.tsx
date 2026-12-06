@@ -18,6 +18,8 @@ type ResultPageProps = {
   onLanguageChange: (language: Language) => void
   emotion: Emotion
   submissionId: string
+  saveStatus: 'idle' | 'saving' | 'saved' | 'error'
+  onRetrySave: () => void
   onLog?: (
     eventType: 'button_click' | 'form_submit',
     target: string,
@@ -38,6 +40,8 @@ function ResultPage({
   onLanguageChange,
   emotion,
   submissionId,
+  saveStatus,
+  onRetrySave,
   onLog,
 }: ResultPageProps) {
   const isThai = language === 'th'
@@ -52,7 +56,7 @@ function ResultPage({
 
     const normalizedFeedback = feedback.trim()
 
-    if (!normalizedFeedback || feedbackStatus === 'submitting') {
+    if (saveStatus !== 'saved' || !normalizedFeedback || feedbackStatus === 'submitting') {
       return
     }
 
@@ -141,6 +145,21 @@ function ResultPage({
             : 'Tell us how closely this flower and its message reflect the way you feel.'}
         </p>
 
+        {submissionId && (
+          <p className="result-feedback__status" role="status">
+            {saveStatus === 'saving' && (isThai ? 'กำลังบันทึกคำตอบ…' : 'Saving your answers…')}
+            {saveStatus === 'saved' && (isThai ? 'บันทึกคำตอบแล้ว' : 'Your answers are saved.')}
+            {saveStatus === 'error' && (isThai ? 'ยังบันทึกคำตอบไม่ได้' : 'Your answers could not be saved.')}
+          </p>
+        )}
+        {saveStatus === 'error' && (
+          <div className="result-feedback__footer">
+            <button type="button" onClick={onRetrySave}>
+              {isThai ? 'ลองบันทึกคำตอบอีกครั้ง' : 'Retry saving answers'}
+            </button>
+          </div>
+        )}
+
         <form onSubmit={submitFeedback}>
           <label htmlFor="result-feedback-message">
             {isThai ? 'ความคิดเห็นของคุณ' : 'Your feedback'}
@@ -167,6 +186,7 @@ function ResultPage({
               type="submit"
               disabled={
                 !feedback.trim() ||
+                saveStatus !== 'saved' ||
                 feedbackStatus === 'submitting' ||
                 feedbackStatus === 'submitted'
               }
